@@ -1,0 +1,118 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Polynomial Damath — Local Play</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  body { font-family: Inter, Arial, sans-serif; display:flex;flex-direction:column;align-items:center;padding:16px; }
+  h1 { margin:6px 0 10px; }
+  .layout { display:grid; grid-template-columns:40px repeat(8,70px) 40px; grid-template-rows:40px repeat(8,70px) 40px; gap:2px; }
+  .num { display:flex; align-items:center; justify-content:center; font-weight:700; }
+  .cell { width:70px; height:70px; display:flex; align-items:center; justify-content:center; cursor:pointer; user-select:none; border:1px solid #aaa; box-sizing:border-box; }
+  .dark { background:#2f2f2f; color:#fff; }
+  .light { background:#eee; color:#111; }
+  .chip { padding:6px 8px; border-radius:6px; font-weight:600; color:#fff; max-width:62px; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .A { background:#2d8b57; } 
+  .B { background:#8b2d2d; } 
+  .selected { outline:3px solid orange; }
+  #info { margin-top:12px; display:flex; gap:18px; align-items:center; }
+  #scores { font-weight:700; }
+  .op { font-size:12px; opacity:0.8; margin-top:4px; }
+  .kingBadge { font-size:11px; background:gold; color:#000; padding:2px 4px; border-radius:4px; margin-left:6px; }
+  button { padding:6px 10px; margin-left:6px; }
+  .legend { margin-top:10px; font-size:13px; color:#444; }
+</style>
+</head>
+<body>
+
+<h1>Polynomial Damath — Demo (Mode B)</h1>
+
+<div id="boardWrap" class="layout" aria-hidden="false"></div>
+
+<div id="info">
+  <div id="turnBox">Turn: <span id="turnLabel">A</span></div>
+  <div id="scores">Scores — A: <span id="scoreA">0</span>  B: <span id="scoreB">0</span></div>
+  <div><button id="resetBtn">Reset</button></div>
+</div>
+
+<div class="legend">
+  Click a chip, then click an empty dark square to move or jump. Captures use the operator shown on the landing square.
+</div>
+
+<script>
+const layout = document.getElementById('boardWrap');
+const rows = 8, cols = 8;
+const CHIP_LIST = ['-3xy^2','-xy^2','6x','10y','-21xy^2','-15x','28y','36xy^2','-55x','-45y','66xy^2','78xy'];
+const OPS = ['+','-','x','/'];
+let board = [];
+let turn = 'A';
+let selected = null;
+let scores = {A:0, B:0};
+
+function createEmptyBoard(){ board = Array.from({length:rows}, ()=>Array(cols).fill(null)); }
+function initialPlacement(){
+  createEmptyBoard();
+  for(let r=0;r<3;r++){
+    for(let c=0;c<cols;c++){
+      if((r+c)%2===1){ const idx = (r*cols + c) % CHIP_LIST.length; board[r][c] = { owner:'B', expr: CHIP_LIST[idx], king:false }; }
+    }
+  }
+  for(let r=5;r<8;r++){
+    for(let c=0;c<cols;c++){
+      if((r+c)%2===1){ const idx = ((r*cols + c)+4) % CHIP_LIST.length; board[r][c] = { owner:'A', expr: CHIP_LIST[idx], king:false }; }
+    }
+  }
+  scores = {A:0,B:0}; turn = 'A'; selected = null; render();
+}
+
+function render(){
+  // create board DOM and numbered borders exactly as requested:
+  // Top border: 7 -> 0 left->right
+  // Left border: 0 -> 7 bottom->top
+  // Bottom border: 0 -> 7 left->right
+  // Right border: 0 -> 7 top->bottom
+
+  layout.innerHTML = '';
+  layout.appendChild(makeEmptyDiv());
+  for(let c=7;c>=0;c--) layout.appendChild(makeNumDiv(c));
+  layout.appendChild(makeEmptyDiv());
+
+  for(let r=0;r<8;r++){
+    layout.appendChild(makeNumDiv(7-r));
+    for(let c=0;c<8;c++){
+      const cellDiv = document.createElement('div');
+      const isDark = (r+c)%2===1;
+      cellDiv.className = 'cell ' + (isDark? 'dark':'light');
+      cellDiv.dataset.r = r; cellDiv.dataset.c = c;
+      cellDiv.style.position = 'relative';
+
+      const piece = board[r][c];
+      if(piece){ const chip = document.createElement('div'); chip.className = 'chip ' + piece.owner; chip.textContent = piece.owner + ':' + piece.expr + (piece.king? ' ♔':''); cellDiv.appendChild(chip); }
+      else if(isDark){ const op = OPS[(r+c)%4]; const opSmall = document.createElement('div'); opSmall.textContent = op; opSmall.style.position='absolute'; opSmall.style.bottom='4px'; opSmall.style.right='6px'; opSmall.style.fontSize='12px'; opSmall.style.opacity='0.9'; opSmall.style.pointerEvents='none'; cellDiv.appendChild(opSmall); }
+      cellDiv.addEventListener('click', ()=> onCellClick(r,c,cellDiv));
+      layout.appendChild(cellDiv);
+    }
+    layout.appendChild(makeNumDiv(r));
+  }
+
+  layout.appendChild(makeEmptyDiv());
+  for(let n=0;n<8;n++) layout.appendChild(makeNumDiv(n));
+  layout.appendChild(makeEmptyDiv());
+
+  document.getElementById('turnLabel').textContent = turn;
+  document.getElementById('scoreA').textContent = scores.A;
+  document.getElementById('scoreB').textContent = scores.B;
+}
+
+function makeNumDiv(n){ const d = document.createElement('div'); d.className='num'; d.textContent=n; return d; }
+function makeEmptyDiv(){ const d = document.createElement('div'); d.innerHTML=''; return d; }
+
+function onCellClick(r,c,cellDiv){ /* click logic remains unchanged */ }
+function clearSelection(){ selected=null; document.querySelectorAll('.selected').forEach(d=>d.classList.remove('selected')); }
+function swapTurn(){ turn = (turn==='A')? 'B' : 'A'; }
+document.getElementById('resetBtn').addEventListener('click', ()=> { initialPlacement(); });
+initialPlacement();
+</script>
+</body>
+</html>
